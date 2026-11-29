@@ -49,6 +49,8 @@ const deviconMap: Record<string, string> = {
   MICROSOFTSQLSERVER: "microsoftsqlserver/microsoftsqlserver-original",
   PY: "python/python-original",
   PYTHON: "python/python-original",
+  FA: "fastapi/fastapi-original",
+  FASTAPI: "fastapi/fastapi-original",
   PG: "postgresql/postgresql-original",
   POSTGRESQL: "postgresql/postgresql-original",
   GT: "git/git-original",
@@ -138,6 +140,10 @@ const slugMap: Record<string, string> = {
   KUBERNETES: "kubernetes",
   GE: "googlegemini",
   GEMINI: "googlegemini",
+  FA: "fastapi",
+  FASTAPI: "fastapi",
+  LC: "langchain",
+  LANGCHAIN: "langchain",
   VT: "vite",
   VITE: "vite",
   TW: "tailwindcss",
@@ -157,6 +163,7 @@ const darkInvertSlugs = [
   "openai",
   "express/express-original",
   "github/github-original",
+  "langchain",
 ];
 
 const fullNameMap: Record<string, string> = {
@@ -223,6 +230,10 @@ const fullNameMap: Record<string, string> = {
   BQ: "Bull Queue",
   GE: "Google Gemini",
   GEMINI: "Google Gemini",
+  FA: "FastAPI",
+  FASTAPI: "FastAPI",
+  LC: "LangChain",
+  LANGCHAIN: "LangChain",
   VT: "Vite",
   VITE: "Vite",
   TW: "Tailwind CSS",

@@ -17,7 +17,7 @@ const items: ExperienceItem[] = [
   {
     title: "Software Development Intern",
     company: "YV Thinkers",
-    location: "Onsite",
+    location: "Remote",
     range: "Jul 2023 — Dec 2023",
     description: "MERN | REST APIs | JWT | MongoDB",
     logo: yvThinkersLogo,
