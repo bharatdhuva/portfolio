@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import keyPressSoundUrl from "@/assets/audio/key-press.wav";
 
 const NEON_COLORS = [
   "#ef4444", // red
@@ -19,24 +20,110 @@ const NEON_COLORS = [
 
 const getRandomColor = () => NEON_COLORS[Math.floor(Math.random() * NEON_COLORS.length)];
 
+const SHIFT_SYMBOL_TO_BASE: Record<string, string> = {
+  "~": "`",
+  "!": "1",
+  "@": "2",
+  "#": "3",
+  $: "4",
+  "%": "5",
+  "^": "6",
+  "&": "7",
+  "*": "8",
+  "(": "9",
+  ")": "0",
+  _: "-",
+  "+": "=",
+  "{": "[",
+  "}": "]",
+  "|": "\\",
+  ":": ";",
+  '"': "'",
+  "<": ",",
+  ">": ".",
+  "?": "/",
+};
+
+function normalizeKey(rawKey: string): string {
+  if (SHIFT_SYMBOL_TO_BASE[rawKey]) return SHIFT_SYMBOL_TO_BASE[rawKey];
+  if (rawKey.length === 1 && /[A-Z]/.test(rawKey)) return rawKey.toLowerCase();
+  return rawKey;
+}
+
+let sharedAudioCtx: AudioContext | null = null;
+let decodedKeyBuffer: AudioBuffer | null = null;
+let loadingBufferPromise: Promise<AudioBuffer | null> | null = null;
+
+async function getAudioContext(): Promise<AudioContext | null> {
+  if (typeof window === "undefined") return null;
+  const Ctx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return null;
+  if (!sharedAudioCtx) {
+    sharedAudioCtx = new Ctx();
+  }
+  if (sharedAudioCtx.state === "suspended") {
+    try {
+      await sharedAudioCtx.resume();
+    } catch {
+      return null;
+    }
+  }
+  return sharedAudioCtx;
+}
+
+async function getKeyBuffer(ctx: AudioContext): Promise<AudioBuffer | null> {
+  if (decodedKeyBuffer) return decodedKeyBuffer;
+  if (!loadingBufferPromise) {
+    loadingBufferPromise = fetch(keyPressSoundUrl)
+      .then((res) => res.arrayBuffer())
+      .then((arr) => ctx.decodeAudioData(arr))
+      .then((buf) => {
+        decodedKeyBuffer = buf;
+        return buf;
+      })
+      .catch(() => null);
+  }
+  return loadingBufferPromise;
+}
+
+async function playKeySound(key: string) {
+  const ctx = await getAudioContext();
+  if (!ctx || ctx.state !== "running") return;
+
+  const buffer = await getKeyBuffer(ctx);
+  if (!buffer) return;
+
+  const isLargeKey = key === " " || key === "Enter" || key === "Backspace";
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.playbackRate.value = isLargeKey
+    ? 0.85 + Math.random() * 0.05
+    : 0.96 + Math.random() * 0.09;
+
+  const gainNode = ctx.createGain();
+  gainNode.gain.value = isLargeKey ? 1.85 : 1.55;
+
+  source.connect(gainNode);
+  gainNode.connect(ctx.destination);
+  source.start(0);
+}
+
 export const Component = () => {
   const [activeKeys, setActiveKeys] = useState<Record<string, string>>({});
   const [capsLock, setCapsLock] = useState(false);
   const [shift, setShift] = useState(false);
-  const [numLock, setNumLock] = useState(true);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState<number>(680);
 
-  // Track parent container width reactively to fit perfectly
   useEffect(() => {
     if (!containerRef.current) return;
-
-    // Set initial width
     setContainerWidth(containerRef.current.getBoundingClientRect().width);
 
     const observer = new ResizeObserver((entries) => {
-      for (let entry of entries) {
+      for (const entry of entries) {
         setContainerWidth(entry.contentRect.width);
       }
     });
@@ -45,44 +132,52 @@ export const Component = () => {
     return () => observer.disconnect();
   }, []);
 
-  // Handle physical keyboard events
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const keyName = e.key;
+      const key = normalizeKey(e.key);
+      if (!e.repeat) {
+        playKeySound(key);
+      }
 
-      // Select a random color for the key press if it isn't already active
       setActiveKeys((prev) => {
-        if (prev[keyName]) return prev;
-        return { ...prev, [keyName]: getRandomColor() };
+        if (prev[key]) return prev;
+        return { ...prev, [key]: getRandomColor() };
       });
 
       if (e.key === "CapsLock") setCapsLock((prev) => !prev);
       if (e.key === "Shift") setShift(true);
-      if (e.key === "NumLock") setNumLock((prev) => !prev);
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      const keyName = e.key;
+      const key = normalizeKey(e.key);
       setActiveKeys((prev) => {
+        if (!prev[key]) return prev;
         const next = { ...prev };
-        delete next[keyName];
+        delete next[key];
         return next;
       });
 
       if (e.key === "Shift") setShift(false);
     };
 
+    const handleBlur = () => {
+      setActiveKeys({});
+      setShift(false);
+    };
+
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("blur", handleBlur);
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("blur", handleBlur);
     };
   }, []);
 
   const handleKeyPress = (key: string) => {
-    // Generate static random color for click duration
+    void playKeySound(key);
     const color = getRandomColor();
     setActiveKeys((prev) => ({ ...prev, [key]: color }));
 
@@ -92,22 +187,20 @@ export const Component = () => {
         delete next[key];
         return next;
       });
-    }, 150);
+    }, 180);
 
     if (key === "CapsLock") {
-      setCapsLock(!capsLock);
+      setCapsLock((prev) => !prev);
     } else if (key === "Shift") {
-      setShift(!shift);
-    } else if (key === "NumLock") {
-      setNumLock(!numLock);
-    } else {
-      if (shift) setShift(false);
+      setShift((prev) => !prev);
+    } else if (shift) {
+      setShift(false);
     }
   };
 
   const getKeyDisplay = (key: string, shiftSymbol?: string) => {
-    if (key.length === 1 && key.match(/[a-z]/)) {
-      return capsLock || shift ? key.toUpperCase() : key;
+    if (key.length === 1 && /[a-z]/.test(key)) {
+      return capsLock || shift ? key.toUpperCase() : key.toUpperCase();
     }
     return shift && shiftSymbol ? shiftSymbol : key;
   };
@@ -118,7 +211,6 @@ export const Component = () => {
     className = "",
     variant = "outline" as const,
     onClick,
-    isPressed = false,
     pressedColor,
     isActive = false,
     size = "default",
@@ -128,7 +220,6 @@ export const Component = () => {
     className?: string;
     variant?: "outline" | "secondary" | "default";
     onClick?: () => void;
-    isPressed?: boolean;
     pressedColor?: string;
     isActive?: boolean;
     size?: "sm" | "default" | "lg" | "xl";
@@ -140,7 +231,6 @@ export const Component = () => {
       xl: "h-11 w-20 text-xs px-0",
     };
 
-    // Dynamic style when key is active/pressed
     const activeStyle = pressedColor
       ? {
           borderColor: pressedColor,
@@ -152,12 +242,13 @@ export const Component = () => {
 
     return (
       <Button
+        type="button"
         variant={isActive ? "default" : variant}
         onClick={onClick}
         style={activeStyle}
         className={`
           ${sizeClasses[size]}
-          relative flex flex-col items-center justify-center font-mono font-medium transition-all duration-100 select-none cursor-pointer px-0 rounded-lg text-xs
+          relative flex flex-col items-center justify-center font-sans font-medium transition-[transform,box-shadow,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] select-none cursor-pointer px-0 rounded-lg
           bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100
           border border-zinc-300/80 dark:border-zinc-700/80
           ${
@@ -169,11 +260,13 @@ export const Component = () => {
         `}
       >
         {subLabel && (
-          <span className="text-zinc-400 dark:text-zinc-500 absolute top-1 left-1.5 text-[0.55rem] font-semibold opacity-90 leading-none">
+          <span className="font-mono text-zinc-400 dark:text-zinc-500 absolute top-1 left-1.5 text-[9px] font-normal leading-none">
             {subLabel}
           </span>
         )}
-        <span className={`${subLabel ? "pt-1" : ""} font-semibold text-[11px] sm:text-xs`}>{children}</span>
+        <span className={`${subLabel ? "pt-1.5" : ""} font-medium tracking-tight text-[11px] sm:text-xs`}>
+          {children}
+        </span>
       </Button>
     );
   };
@@ -239,8 +332,6 @@ export const Component = () => {
 
   const baseWidth = 672;
   const baseHeight = 250;
-
-  // Calculate scale based on the actual container width instead of window width
   const scale = Math.min(1, containerWidth / baseWidth);
 
   return (
@@ -248,7 +339,6 @@ export const Component = () => {
       ref={containerRef}
       className="flex justify-center w-full select-none py-1 overflow-visible"
     >
-      {/* Outer Wrapper with scaled layout footprint */}
       <div
         style={{
           width: `${scale * baseWidth}px`,
@@ -256,7 +346,6 @@ export const Component = () => {
         }}
         className="relative flex-shrink-0 overflow-visible"
       >
-        {/* Inner Scaled Container */}
         <div
           style={{
             width: `${baseWidth}px`,
@@ -271,7 +360,6 @@ export const Component = () => {
               <KeyButton
                 key={item.key}
                 onClick={() => handleKeyPress(item.key)}
-                isPressed={!!activeKeys[item.key]}
                 pressedColor={activeKeys[item.key]}
                 subLabel={item.shiftSymbol}
               >
@@ -280,7 +368,6 @@ export const Component = () => {
             ))}
             <KeyButton
               onClick={() => handleKeyPress("Backspace")}
-              isPressed={!!activeKeys["Backspace"]}
               pressedColor={activeKeys["Backspace"]}
               className="w-[61px]"
             >
@@ -293,7 +380,6 @@ export const Component = () => {
             <KeyButton
               className="w-[61px]"
               onClick={() => handleKeyPress("Tab")}
-              isPressed={!!activeKeys["Tab"]}
               pressedColor={activeKeys["Tab"]}
             >
               Tab
@@ -302,7 +388,6 @@ export const Component = () => {
               <KeyButton
                 key={item.key}
                 onClick={() => handleKeyPress(item.key)}
-                isPressed={!!activeKeys[item.key]}
                 pressedColor={activeKeys[item.key]}
                 subLabel={item.shiftSymbol}
               >
@@ -316,7 +401,6 @@ export const Component = () => {
             <KeyButton
               className="w-[75px]"
               onClick={() => handleKeyPress("CapsLock")}
-              isPressed={!!activeKeys["CapsLock"]}
               pressedColor={activeKeys["CapsLock"]}
               isActive={capsLock}
             >
@@ -326,7 +410,6 @@ export const Component = () => {
               <KeyButton
                 key={item.key}
                 onClick={() => handleKeyPress(item.key)}
-                isPressed={!!activeKeys[item.key]}
                 pressedColor={activeKeys[item.key]}
                 subLabel={item.shiftSymbol}
               >
@@ -336,7 +419,6 @@ export const Component = () => {
             <KeyButton
               className="w-[76px]"
               onClick={() => handleKeyPress("Enter")}
-              isPressed={!!activeKeys["Enter"]}
               pressedColor={activeKeys["Enter"]}
             >
               Enter
@@ -348,7 +430,6 @@ export const Component = () => {
             <KeyButton
               className="w-[99px]"
               onClick={() => handleKeyPress("Shift")}
-              isPressed={!!activeKeys["Shift"]}
               pressedColor={activeKeys["Shift"]}
               isActive={shift}
             >
@@ -358,7 +439,6 @@ export const Component = () => {
               <KeyButton
                 key={item.key}
                 onClick={() => handleKeyPress(item.key)}
-                isPressed={!!activeKeys[item.key]}
                 pressedColor={activeKeys[item.key]}
                 subLabel={item.shiftSymbol}
               >
@@ -368,7 +448,6 @@ export const Component = () => {
             <KeyButton
               className="w-[99px]"
               onClick={() => handleKeyPress("Shift")}
-              isPressed={!!activeKeys["Shift"]}
               pressedColor={activeKeys["Shift"]}
               isActive={shift}
             >
@@ -381,7 +460,6 @@ export const Component = () => {
             <KeyButton
               className="w-[59px]"
               onClick={() => handleKeyPress("Control")}
-              isPressed={!!activeKeys["Control"]}
               pressedColor={activeKeys["Control"]}
             >
               Ctrl
@@ -389,17 +467,15 @@ export const Component = () => {
             <KeyButton
               className="w-[59px]"
               onClick={() => handleKeyPress("Meta")}
-              isPressed={!!activeKeys["Meta"]}
               pressedColor={activeKeys["Meta"]}
             >
               <svg className="w-3.5 h-3.5 fill-current opacity-90" viewBox="0 0 16 16">
-                <path d="M0 0h7.2v7.2H0V0zm8.8 0H16v7.2H8.8V0zM0 8.8h7.2V16H0V8.8zm8.8 0H16V16H8.8V8.8z"/>
+                <path d="M0 0h7.2v7.2H0V0zm8.8 0H16v7.2H8.8V0zM0 8.8h7.2V16H0V8.8zm8.8 0H16V16H8.8V8.8z" />
               </svg>
             </KeyButton>
             <KeyButton
               className="w-[59px]"
               onClick={() => handleKeyPress("Alt")}
-              isPressed={!!activeKeys["Alt"]}
               pressedColor={activeKeys["Alt"]}
             >
               Alt
@@ -407,7 +483,6 @@ export const Component = () => {
             <KeyButton
               className="w-[294px]"
               onClick={() => handleKeyPress(" ")}
-              isPressed={!!activeKeys[" "]}
               pressedColor={activeKeys[" "]}
             >
               {" "}
@@ -415,7 +490,6 @@ export const Component = () => {
             <KeyButton
               className="w-[59px]"
               onClick={() => handleKeyPress("Alt")}
-              isPressed={!!activeKeys["Alt"]}
               pressedColor={activeKeys["Alt"]}
             >
               Alt
@@ -423,7 +497,6 @@ export const Component = () => {
             <KeyButton
               className="w-[59px]"
               onClick={() => handleKeyPress("ContextMenu")}
-              isPressed={!!activeKeys["ContextMenu"]}
               pressedColor={activeKeys["ContextMenu"]}
             >
               ☰
@@ -431,7 +504,6 @@ export const Component = () => {
             <KeyButton
               className="w-[59px]"
               onClick={() => handleKeyPress("Control")}
-              isPressed={!!activeKeys["Control"]}
               pressedColor={activeKeys["Control"]}
             >
               Ctrl
