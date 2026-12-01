@@ -30,7 +30,7 @@ const socialLinks = [
         loading="lazy"
       />
     ),
-    href: "https://x.com/mrcrotes",
+    href: "https://x.com/mrcrote",
   },
   {
     icon: (className: string) => (

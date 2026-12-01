@@ -243,11 +243,11 @@ export function CommandMenu({ dark, onToggleTheme }: CommandMenuProps) {
             <ExternalLink className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
           </CommandItem>
           <CommandItem
-            onSelect={() => openUrl("https://x.com/mrcrotes")}
+            onSelect={() => openUrl("https://x.com/mrcrote")}
             className="cursor-pointer"
           >
             <span className="mr-2 text-sm">𝕏</span>
-            <span>X / Twitter (@mrcrotes)</span>
+            <span>X / Twitter (@mrcrote)</span>
             <ExternalLink className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
           </CommandItem>
         </CommandGroup>

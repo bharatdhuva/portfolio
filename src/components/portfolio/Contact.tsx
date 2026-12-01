@@ -41,8 +41,8 @@ const options: ContactOption[] = [
       />
     ),
     title: "Follow on X",
-    subtitle: "x.com/mrcrotes",
-    href: "https://x.com/mrcrotes",
+    subtitle: "x.com/mrcrote",
+    href: "https://x.com/mrcrote",
   },
   {
     icon: (className: string) => (
