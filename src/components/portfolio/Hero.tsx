@@ -137,9 +137,10 @@ export function Hero() {
       </div>
 
       <p className="text-sm text-foreground/80 leading-relaxed max-w-2xl mb-6">
-        <span className="whitespace-nowrap">Full-Stack</span> Engineer crafting{" "}
-        <span className="whitespace-nowrap">high-performance</span>, scalable web applications.
-        Ready to build and ship something great together?
+        <span className="whitespace-nowrap">Software Engineer</span> &{" "}
+        <span className="whitespace-nowrap">AI Engineer</span> crafting{" "}
+        <span className="whitespace-nowrap">high-performance</span>, scalable web applications
+        and AI-powered systems. Ready to build and ship something great together?
         <span className="block mt-2">
           Open for - Intern | <span className="whitespace-nowrap">Full-time</span> | Startup Roles
           (Remote & <span className="whitespace-nowrap">On-site</span>)
