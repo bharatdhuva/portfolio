@@ -167,7 +167,7 @@ export function ContributionHeatmap() {
         `}</style>
 
         <div className="h-4 w-48 bg-zinc-200 dark:bg-zinc-800 rounded mb-4 animate-pulse" />
-        <div className="overflow-x-auto scrollbar-none border border-border/40 rounded-lg p-4 bg-muted/20 dark:bg-zinc-950/40">
+        <div className="overflow-x-auto scrollbar-none">
           <div className="min-w-[760px] pr-2">
             <div className="flex gap-3">
               <div className="w-[28px]" /> {/* Weekday spacing */}
@@ -262,7 +262,7 @@ export function ContributionHeatmap() {
       {/* Main Heatmap Container */}
       <div
         ref={scrollRef}
-        className="overflow-x-auto scrollbar-none border border-border/40 rounded-lg p-4 bg-muted/20 dark:bg-zinc-950/40"
+        className="overflow-x-auto scrollbar-none"
       >
         <div className="min-w-[760px] pr-2">
           <div className="flex gap-3 items-stretch">

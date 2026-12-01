@@ -4,40 +4,61 @@ import { toast } from "sonner";
 import profileImg from "../../assets/hero/profile.webp";
 import bannerImg from "../../assets/hero/banner.gif";
 
-const ROLES = ["Software Developer", "Curious Builder", "Product Engineer"];
+const ROLES = [
+  "AI Engineer",
+  "Design Engineer",
+  "Software Engineer",
+  "Product Engineer",
+  "Curious Builder",
+  "Detail Oriented",
+];
 
 export function Hero() {
   const [index, setIndex] = useState(0);
-  const [visible, setVisible] = useState(true);
+  const [prevIndex, setPrevIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    const show = setTimeout(() => setVisible(false), 3000);
-    return () => clearTimeout(show);
-  }, [index]);
+    const interval = setInterval(() => {
+      setIndex((curr) => {
+        setPrevIndex(curr);
+        return (curr + 1) % ROLES.length;
+      });
+    }, 3600);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
-    if (!visible) {
-      const next = setTimeout(() => {
-        setIndex((i) => (i + 1) % ROLES.length);
-        setVisible(true);
-      }, 450);
-      return () => clearTimeout(next);
-    }
-  }, [visible]);
+    if (prevIndex === null) return;
+    const clear = setTimeout(() => setPrevIndex(null), 1050);
+    return () => clearTimeout(clear);
+  }, [prevIndex]);
+
+  const currentRole = ROLES[index];
+  const prevRole = prevIndex !== null ? ROLES[prevIndex] : null;
 
   return (
     <section id="home" className="relative pt-24 sm:pt-24 pb-10">
       <style>{`
-        @keyframes roleIn {
-          from { opacity: 0; filter: blur(6px); transform: translateY(6px); }
-          to   { opacity: 1; filter: blur(0px); transform: translateY(0px); }
+        @keyframes charBlurIn {
+          from { opacity: 0; filter: blur(6px); transform: translateX(-4px); }
+          to   { opacity: 1; filter: blur(0px); transform: translateX(0px); }
         }
-        @keyframes roleOut {
-          from { opacity: 1; filter: blur(0px); transform: translateY(0px); }
-          to   { opacity: 0; filter: blur(6px); transform: translateY(-6px); }
+        @keyframes charBlurOut {
+          from { opacity: 1; filter: blur(0px); transform: translateX(0px); }
+          to   { opacity: 0; filter: blur(6px); transform: translateX(4px); }
         }
-        .role-in  { animation: roleIn  420ms cubic-bezier(0,0,0.2,1) forwards; }
-        .role-out { animation: roleOut 380ms cubic-bezier(0.4,0,1,1) forwards; }
+        .char-blur-in {
+          display: inline-block;
+          opacity: 0;
+          animation: charBlurIn 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          will-change: transform, filter, opacity;
+        }
+        .char-blur-out {
+          display: inline-block;
+          opacity: 1;
+          animation: charBlurOut 460ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+          will-change: transform, filter, opacity;
+        }
       `}</style>
 
       <div className="relative w-full aspect-[2.7/1] sm:aspect-[3.2/1] overflow-hidden rounded-xl border border-border shadow-sm">
@@ -65,11 +86,36 @@ export function Hero() {
           </h1>
 
           <div className="relative mt-0.5" style={{ height: "1.25rem" }}>
+            {prevRole && (
+              <span
+                key={`out-${prevIndex}`}
+                aria-hidden="true"
+                className="absolute left-0 top-0 text-sm font-medium text-muted-foreground whitespace-nowrap pointer-events-none"
+              >
+                {prevRole.split("").map((ch, i) => (
+                  <span
+                    key={i}
+                    className="char-blur-out"
+                    style={{ animationDelay: `${i * 22}ms` }}
+                  >
+                    {ch === " " ? "\u00A0" : ch}
+                  </span>
+                ))}
+              </span>
+            )}
             <span
-              key={`${index}-${visible}`}
-              className={`absolute left-0 top-0 text-sm font-medium text-muted-foreground whitespace-nowrap ${visible ? "role-in" : "role-out"}`}
+              key={`in-${index}`}
+              className="absolute left-0 top-0 text-sm font-medium text-muted-foreground whitespace-nowrap"
             >
-              {ROLES[index]}
+              {currentRole.split("").map((ch, i) => (
+                <span
+                  key={i}
+                  className="char-blur-in"
+                  style={{ animationDelay: `${i * 26}ms` }}
+                >
+                  {ch === " " ? "\u00A0" : ch}
+                </span>
+              ))}
             </span>
           </div>
         </div>
